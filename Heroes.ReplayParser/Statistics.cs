@@ -80,7 +80,9 @@ namespace Heroes.ReplayParser
                             replay.TeamObjectives[winningTeam].Add(new TeamObjective {
                                 TimeSpan = zergUnits[i - 1].TimeSpanDied ?? zergUnits[i - 1].TimeSpanBorn,
                                 TeamObjectiveType = TeamObjectiveType.BraxisHoldoutZergRushWithLosingZergStrength,
-                                Value = (int) (zergSpawnNumberToStrength[teamZergUnitCount[winningTeam == 0 ? 1 : 0]] * 100) });
+                                // A group can count more units than the table knows; read those as full strength
+                                // rather than failing the whole statistics parse.
+                                Value = (int) (zergSpawnNumberToStrength[Math.Min(teamZergUnitCount[winningTeam == 0 ? 1 : 0], zergSpawnNumberToStrength.Count - 1)] * 100) });
 
                             teamZergUnitCount = new int[2];
                             currentZergGroupDeath = zergUnits[i].TimeSpanDied ?? zergUnits[zergUnits.Length - 1].TimeSpanBorn;
@@ -317,17 +319,9 @@ namespace Heroes.ReplayParser
                             case "PlayerSpawned": break;            // {StatGameEvent: {"PlayerSpawned", [{{"Hero"}, "HeroLeoric"}], [{{"PlayerID"}, 1}], }}
                             case "GatesOpen": break;                // {StatGameEvent: {"GatesOpen", , , }}
                             case "PlayerDeath": // {StatGameEvent: {"PlayerDeath", , [{{"PlayerID"}, 8}, {{"KillingPlayer"}, 1}, {{"KillingPlayer"}, 2}, {{"KillingPlayer"}, 3}, {{"KillingPlayer"}, 4}, {{"KillingPlayer"}, 5}], [{{"PositionX"}, 130}, {{"PositionY"}, 80}]}}
-                                var victimId = (int)trackerEvent.Data.dictionary[2].optionalData.array[0].dictionary[1].vInt.Value;
-                                var killerId = (int)trackerEvent.Data.dictionary[2].optionalData.array[1].dictionary[1].vInt.Value;
-                                var victim = playerIDDictionary[victimId];
-                                if (killerId == 0) {
-                                    // killed by minions or structures
-                                }
-                                else {
-                                    var killer = playerIDDictionary[killerId];
-                                }
-
-                                //replay.Takedowns.Add(killEvent);
+                                // Nothing is taken from this event. Don't look its players up: the killer can be
+                                // an id that is no player (0 for minions and structures, 11+ for other
+                                // non-player killers), which used to fail the whole statistics parse.
                                 break;
                             case "RegenGlobePickedUp":              // {StatGameEvent: {"RegenGlobePickedUp", , [{{"PlayerID"}, 1}], }}
                                 playerIDDictionary[(int)trackerEvent.Data.dictionary[2].optionalData.array[0].dictionary[1].vInt.Value].ScoreResult.RegenGlobes++;
